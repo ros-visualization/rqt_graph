@@ -1,18 +1,12 @@
 <package format="2">
   <name>rqt_graph</name>
   <version>2.0.3</version>
-  <description>rqt_graph provides a GUI plugin for visualizing the ROS
-      computation graph.<br />
-      Its components are made generic so that other packages
-      where you want to achieve graph representation can depend upon this pkg
-      (use <a href = "http://www.ros.org/wiki/rqt_dep">rqt_dep</a> to find out
-      the pkgs that depend. rqt_dep itself depends on rqt_graph too).
-  </description>
+  <description>rqt_graph provides a GUI plugin for visualizing the ROS computation graph.</description>
 
   <maintainer email="clalancette@gmail.com">Chris Lalancette</maintainer>
 
   <license>BSD</license>
-  <url type="website">http://wiki.ros.org/rqt_graph</url>
+  <url type="website">https://docs.ros.org/en/rolling/p/rqt_graph/</url>
   <url type="repository">https://github.com/ros-visualization/rqt_graph</url>
   <url type="bugtracker">https://github.com/ros-visualization/rqt_graph/issues</url>
 
@@ -36,5 +30,6 @@
   <export>
     <build_type>ament_python</build_type>
     <rqt_gui plugin="${prefix}/plugin.xml"/>
+    <rosdoc2>rosdoc2.yaml</rosdoc2>
   </export>
 </package>
