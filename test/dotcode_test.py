@@ -182,21 +182,45 @@ class DotcodeTest(unittest.TestCase):
 
     def test_accumulate_action_topics(self):
         gen = RosGraphDotcodeGenerator(MockRclpyNode())
-        topic_nodes = ['foo/feedback', 'foo/goal', 'foo/cancel', 'foo/result', 'foo/status', 'bar']
-        e1 = self.MockEdge('n1', 'foo/feedback')
-        e2 = self.MockEdge('n1', 'foo/goal')
-        e3 = self.MockEdge('n1', 'foo/cancel')
-        e4 = self.MockEdge('n1', 'foo/result')
-        e5 = self.MockEdge('n1', 'foo/status')
-        e6 = self.MockEdge('n2', 'bar')
-        edges = [e1, e2, e3, e4, e5, e6]
+        topic_nodes = ['foo/_action/feedback', 'foo/_action/status', 'bar']
+        e1 = self.MockEdge('n1', 'foo/_action/feedback')
+        e2 = self.MockEdge('n1', 'foo/_action/status')
+        e3 = self.MockEdge('n2', 'bar')
+        edges = [e1, e2, e3]
         node_connections = gen._get_node_edge_map(edges)
         rnodes, redges, raction_nodes = gen._accumulate_action_topics(
             topic_nodes, edges, node_connections)
-        self.assertEqual(1, len(rnodes))  # node 'bar'
-        self.assertEqual(1, len(redges))
-        self.assertEqual(1, len(raction_nodes))
-        self.assertEqual(
-            ['foo/feedback', 'foo/goal', 'foo/cancel', 'foo/result', 'foo/status', 'bar'],
-            topic_nodes)
-        self.assertEqual([e1, e2, e3, e4, e5, e6], edges)
+        self.assertEqual(['bar'], rnodes)
+        self.assertEqual([e3], redges)
+        self.assertEqual(['foo'], list(raction_nodes.keys()))
+        self.assertEqual([e1, e2], raction_nodes['foo']['incoming'])
+        # The inputs are not changed
+        self.assertEqual(['foo/_action/feedback', 'foo/_action/status', 'bar'], topic_nodes)
+        self.assertEqual([e1, e2, e3], edges)
+
+    def test_accumulate_action_topics_incomplete(self):
+        gen = RosGraphDotcodeGenerator(MockRclpyNode())
+        topic_nodes = ['foo/_action/feedback', 'bar']
+        edges = [self.MockEdge('n1', 'foo/_action/feedback')]
+        node_connections = gen._get_node_edge_map(edges)
+        rnodes, redges, raction_nodes = gen._accumulate_action_topics(
+            topic_nodes, edges, node_connections)
+        self.assertEqual(topic_nodes, rnodes)
+        self.assertEqual({}, raction_nodes)
+
+    def test_filter_groups_connections(self):
+        gen = RosGraphDotcodeGenerator(MockRclpyNode())
+        to_kept = self.MockEdge('kept', ' /camera/image')
+        to_filtered = self.MockEdge('filtered', ' /camera/image')
+        from_kept = self.MockEdge(' /camera/image', 'kept')
+        groups = {
+            '/camera/image': {'topics': [], 'outgoing': [from_kept],
+                              'incoming': [to_kept, to_filtered]},
+            '/other': {'topics': [], 'outgoing': [], 'incoming': [to_filtered]},
+        }
+        filtered = gen._filter_groups_connections(groups, ['kept'])
+        self.assertEqual(['/camera/image'], list(filtered.keys()))
+        self.assertEqual([from_kept], filtered['/camera/image']['outgoing'])
+        self.assertEqual([to_kept], filtered['/camera/image']['incoming'])
+        # The input is not changed
+        self.assertEqual([to_kept, to_filtered], groups['/camera/image']['incoming'])

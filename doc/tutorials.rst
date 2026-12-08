@@ -69,7 +69,7 @@ Hover over the arrow from ``/turtlesim`` to ``/turtle1/pose``: its tooltip has t
 Uncheck all the ``Hide`` options. More topics appear:
 
 * ``/rosout`` and ``/parameter_events``, that all nodes have;
-* the topics of the action ``/turtle1/rotate_absolute`` and ``/turtle1/color_sensor`` of turtlesim, that nobody subscribes to;
+* ``/turtle1/color_sensor``, and the topics of the action ``/turtle1/rotate_absolute``, as one ``/turtle1/rotate_absolute/action_topics`` box: nobody subscribes to them;
 * the node of ``rqt_graph`` itself, ``/rqt_gui_py_node_<number>``.
 * the node of the ``ros2`` daemon, ``/_ros2cli_daemon_<number>``, if it runs.
 
