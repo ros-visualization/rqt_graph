@@ -43,6 +43,9 @@ QUIET_NAMES = ['/diag_agg', '/rviz', '/rosout', '/cpu_monitor', '/monitor', '/hd
                '/clock', '/rqt', '/statistics']
 
 
+ACTION_TOPIC_SUFFIXES = ['/_action/feedback', '/_action/status']
+
+
 def _conv(n):
     """Convert a node name to a valid dot name, which can't contain the leading space."""
     if n.startswith(' '):
@@ -292,19 +295,20 @@ class RosGraphDotcodeGenerator:
         nodes = copy.copy(nodes_in)
         edges = copy.copy(edges_in)
         for n in nodes:
-            if str(n).endswith('/feedback'):
-                prefix = str(n)[:-len('/feedback')].strip()
+            # A ROS 2 action has the topics <action>/_action/feedback and <action>/_action/status
+            if str(n).endswith('/_action/feedback'):
+                prefix = str(n)[:-len('/_action/feedback')].strip()
                 action_topic_nodes = []
                 action_topic_edges_out = []
                 action_topic_edges_in = []
-                for suffix in ['/status', '/result', '/goal', '/cancel', '/feedback']:
+                for suffix in ACTION_TOPIC_SUFFIXES:
                     for n2 in nodes:
                         if str(n2).strip() == prefix + suffix:
                             action_topic_nodes.append(n2)
                             if n2 in node_connections:
                                 action_topic_edges_out.extend(node_connections[n2].outgoing)
                                 action_topic_edges_in.extend(node_connections[n2].incoming)
-                if len(action_topic_nodes) == 5:
+                if len(action_topic_nodes) == len(ACTION_TOPIC_SUFFIXES):
                     # found action
                     removal_nodes.extend(action_topic_nodes)
                     for e in action_topic_edges_out:
@@ -319,6 +323,27 @@ class RosGraphDotcodeGenerator:
         for n in removal_nodes:
             nodes.remove(n)
         return nodes, edges, action_nodes
+
+    def _filter_group_connections(self, connections, nodes):
+        """
+        Keep the connections of a group of topics to the given nodes.
+
+        @return: the connections, or None if none is left
+        """
+        outgoing = [e for e in connections.get('outgoing', []) if e.end in nodes]
+        incoming = [e for e in connections.get('incoming', []) if e.start in nodes]
+        if not outgoing and not incoming:
+            return None
+        return dict(connections, outgoing=outgoing, incoming=incoming)
+
+    def _filter_groups_connections(self, groups, nodes):
+        """Apply _filter_group_connections to each group, and remove the empty ones."""
+        filtered = {}
+        for prefix, connections in groups.items():
+            connections = self._filter_group_connections(connections, nodes)
+            if connections is not None:
+                filtered[prefix] = connections
+        return filtered
 
     def _populate_node_graph(
             self,
@@ -568,6 +593,12 @@ class RosGraphDotcodeGenerator:
             nt_nodes = list(filter(self._quiet_filter, nt_nodes))
             edges = list(filter(self.quiet_filter_topic_edge, edges))
 
+        # The grouped topics only keep their connections to the nodes that are drawn
+        action_nodes = self._filter_groups_connections(action_nodes, nn_nodes)
+        image_nodes = self._filter_groups_connections(image_nodes, nn_nodes)
+        if tf_connections is not None:
+            tf_connections = self._filter_group_connections(tf_connections, nn_nodes)
+
         # create the graph
         # result = "digraph G {\n
         # rankdir=%(orientation)s;\n%(nodes_str)s\n%(edges_str)s}\n" % vars()
@@ -729,7 +760,7 @@ class RosGraphDotcodeGenerator:
         @param hide_dead_end_topics: if true remove topics with publishers only
         @param cluster_namespaces_level: if > 0 places box around members of same namespace
                (TODO: multiple namespace layers)
-        @param accumulate_actions: if true each 5 action topic graph nodes are shown as single
+        @param accumulate_actions: if true the topics of each action are shown as a single
             graph node
         @return: dotcode generated from graph singleton
         @rtype: str
