@@ -29,6 +29,7 @@
 # this is a modified version of rx/rxgraph/src/rxgraph/dotcode.py
 
 import copy
+import html
 import re
 
 from rqt_graph import rosgraph2_impl
@@ -41,6 +42,17 @@ NODE_TOPIC_GRAPH = 'node_topic'
 
 QUIET_NAMES = ['/diag_agg', '/rviz', '/rosout', '/cpu_monitor', '/monitor', '/hd_monitor',
                '/clock', '/rqt', '/statistics']
+
+
+def _tooltip(lines):
+    """
+    Make a tooltip from lines of HTML.
+
+    'white-space:pre' keeps each line on one line: Qt wraps the tooltips at each '/'.
+    The paragraph is not closed: pydot takes a value that starts with '<' and ends with '>'
+    for an HTML label, which a tooltip can't be.
+    """
+    return "<p style='white-space:pre'>" + '<br/>'.join(lines)
 
 
 def _conv(n):
@@ -74,6 +86,7 @@ class RosGraphDotcodeGenerator:
 
     def __init__(self, node):
         self._node = node
+        self._topic_types = {}
         # topic/topic -> graph.edge object
         self.edges = {}
         # ROS node name -> graph.node object
@@ -130,15 +143,39 @@ class RosGraphDotcodeGenerator:
             nodename=_conv(node),
             nodelabel=node,
             shape='ellipse',
-            url=node)
+            url=node,
+            tooltip=self._node_tooltip(node))
+
+    def _node_tooltip(self, node):
+        """Tooltip of a node: its publishers, subscriptions and services."""
+        namespace, _, name = node.rpartition('/')
+        namespace = namespace or '/'
+        lines = [f'Node: {node}']
+        for title, get_names_and_types in (
+                ('Publishers', self._node.get_publisher_names_and_types_by_node),
+                ('Subscriptions', self._node.get_subscriber_names_and_types_by_node),
+                ('Services', self._node.get_service_names_and_types_by_node)):
+            try:
+                names_and_types = get_names_and_types(name, namespace)
+            except Exception:
+                # The node may be gone since the graph was refreshed
+                continue
+            if names_and_types:
+                lines.append(f'{title}:')
+                lines.extend(
+                    f'- {name} [{", ".join(types)}]' for name, types in sorted(names_and_types))
+        return _tooltip(html.escape(line, quote=False) for line in lines)
 
     def _add_topic_node(self, node, rosgraphinst, dotcode_factory, dotgraph, quiet):
         label = rosgraph2_impl.node_topic(node)
         color = None
-        tooltip = None
+        types = self._topic_types.get(label, [])
+        tooltip_split = [
+            html.escape(f'Topic: {label}', quote=False),
+            html.escape(f'Type: {", ".join(types)}', quote=False)]
         if label in rosgraphinst.topic_with_qos_incompatibility:
             color = 'red'
-            tooltip_split = ['Found qos incompatibilities:', '']
+            tooltip_split.extend(['', 'Found qos incompatibilities:', ''])
             tooltip_split.extend([
                 f'- Publisher of node `{pub_node}` '
                 f'incompatible with subscriptions of nodes `{", ".join(sub_node_list)}`'
@@ -146,10 +183,9 @@ class RosGraphDotcodeGenerator:
                 rosgraphinst.topic_with_qos_incompatibility[label].items()])
             tooltip_split.extend(
                 ['', f'Use `ros2 topic info -v {label}` to check the qos profiles'])
-            tooltip = '<br/>'.join(tooltip_split)
         if label in rosgraphinst.topic_with_type_incompatibility:
             color = 'red'
-            tooltip_split = ['Found type incompatibilities:', '']
+            tooltip_split.extend(['', 'Found type incompatibilities:', ''])
             tooltip_split.extend([
                 f'- Publisher of node `{pub_node}` '
                 f'incompatible with subscriptions of nodes `{", ".join(sub_node_list)}`'
@@ -157,7 +193,6 @@ class RosGraphDotcodeGenerator:
                 rosgraphinst.topic_with_type_incompatibility[label].items()])
             tooltip_split.extend(
                 ['', f'Use `ros2 topic info -v {label}` to check types'])
-            tooltip = '<br/>'.join(tooltip_split)
         dotcode_factory.add_node_to_graph(
             dotgraph,
             nodename=_conv(node),
@@ -165,7 +200,7 @@ class RosGraphDotcodeGenerator:
             shape='box',
             url=f'topic:{label}',
             color=color,
-            tooltip=tooltip)
+            tooltip=_tooltip(tooltip_split))
 
     def _add_topic_node_group(self, node, dotcode_factory, dotgraph, quiet):
         label = rosgraph2_impl.node_topic(node)
@@ -499,6 +534,7 @@ class RosGraphDotcodeGenerator:
         group_image_nodes=False,
             hide_dynamic_reconfigure=False):
         """See generate_dotcode."""
+        self._topic_types = dict(self._node.get_topic_names_and_types())
         includes, excludes = self._split_filter_string(ns_filter)
         topic_includes, topic_excludes = self._split_filter_string(topic_filter)
 
