@@ -32,7 +32,7 @@ import os
 
 from ament_index_python import get_resource
 from python_qt_binding import loadUi
-from python_qt_binding.QtCore import QAbstractListModel, QFile, QIODevice, Qt, Signal
+from python_qt_binding.QtCore import QAbstractListModel, QFile, QIODevice, Qt, QTimer, Signal
 from python_qt_binding.QtGui import QColorConstants, QIcon, QImage, QPainter
 from python_qt_binding.QtSvg import QSvgGenerator
 from python_qt_binding.QtWidgets import QCompleter, QFileDialog, QGraphicsScene, QWidget
@@ -94,6 +94,11 @@ class NamespaceCompletionModel(QAbstractListModel):
 class RosGraph(Plugin):
 
     _deferred_fit_in_view = Signal()
+
+    # At startup, the nodes are discovered after a while: refresh the graph
+    # every period, this number of times
+    _STARTUP_REFRESH_PERIOD_MS = 500
+    _STARTUP_REFRESH_COUNT = 10
 
     def __init__(self, context):
         super().__init__(context)
@@ -177,10 +182,23 @@ class RosGraph(Plugin):
         self._widget.save_as_image_push_button.pressed.connect(self._save_image)
 
         self._update_rosgraph()
+        self._startup_refreshes_left = self._STARTUP_REFRESH_COUNT
+        self._startup_timer = QTimer(self._widget)
+        self._startup_timer.timeout.connect(self._startup_refresh)
+        self._startup_timer.start(self._STARTUP_REFRESH_PERIOD_MS)
         self._deferred_fit_in_view.connect(self._fit_in_view, Qt.ConnectionType.QueuedConnection)
         self._deferred_fit_in_view.emit()
 
         context.add_widget(self._widget)
+
+    def _startup_refresh(self):
+        self._startup_refreshes_left -= 1
+        if self._startup_refreshes_left <= 0:
+            self._startup_timer.stop()
+        self._update_rosgraph()
+
+    def shutdown_plugin(self):
+        self._startup_timer.stop()
 
     def save_settings(self, plugin_settings, instance_settings):
         instance_settings.set_value(
@@ -377,6 +395,8 @@ class RosGraph(Plugin):
         self._widget.group_image_check_box.setEnabled(False)
         self._widget.hide_dynamic_reconfigure_check_box.setEnabled(False)
 
+        # Don't replace the loaded graph with the running one
+        self._startup_timer.stop()
         self._update_graph_view(dotcode.decode('utf-8'))
 
     def _fit_in_view(self):
