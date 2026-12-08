@@ -73,8 +73,7 @@ The text boxes complete the names of the nodes and of the topics.
 The ``Group`` options draw several topics as one box:
 
 * ``Namespaces``: a box around the nodes and the topics of the same namespace, up to this depth. 0 draws no boxes.
-* ``Actions``: the topics of each action, as one ``<action>/action_topics`` box.
-  It only finds the topics of ROS 1 actions: see :ref:`Known issues`.
+* ``Actions``: the topics of each action, ``<action>/_action/feedback`` and ``<action>/_action/status``, as one ``<action>/action_topics`` box.
 * ``tf``: ``/tf`` and ``/tf_static`` as one ``/tf`` box.
 * ``Images``: the topics of each image, as one ``<image>/image_topics`` box.
   The image needs ``<image>/compressed``, and at least two more of ``<image>``, ``<image>/compressedDepth`` and ``<image>/theora``.
@@ -136,8 +135,4 @@ When ``rqt_graph`` closes, it saves the choice of the list, the filters and the 
 ---------------
 
 * At startup, ``rqt_graph`` reads the graph before the nodes are discovered: the graph is empty until the refresh button is pressed.
-* ``Actions`` looks for the five topics of ROS 1 actions (``goal``, ``cancel``, ``status``, ``result`` and ``feedback``).
-  ROS 2 actions have two topics, ``<action>/_action/feedback`` and ``<action>/_action/status``, and services: they are not grouped.
-* With a node filter, the grouped ``tf`` and image boxes still have the arrows of the nodes that were filtered out:
-  those nodes are drawn with their internal names, like ``n__camera``.
 * The tooltip of a node only has its name, and the tooltip of a topic is ``topic:<name>``.
