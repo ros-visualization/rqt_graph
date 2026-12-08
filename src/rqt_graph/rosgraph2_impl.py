@@ -42,9 +42,6 @@ from rclpy.qos import qos_check_compatible
 from rclpy.qos import QoSCompatibility
 
 
-_ROS_NAME = '/rosviz'
-
-
 def topic_node(topic):
     """
     Prepend space to avoid topic/node name aliasing.
@@ -148,7 +145,7 @@ class EdgeList(object):
         @rtype: bool
         """
         # the warnings should generally be temporary, occurring of the
-        # master/node information becomes stale while we are still
+        # graph information becomes stale while we are still
         # doing an update
         updated = False
         if not start:
@@ -257,9 +254,7 @@ class Graph(object):
         self.nt_all_edges = EdgeList()
 
         # node names to URI map
-        self.node_uri_map = {}  # { node_name_str : uri_str }
         # reverse map URIs to node names
-        self.uri_node_map = {}  # { uri_str : node_name_str }
 
         # time we last updated the graph
         self.last_graph_refresh = 0
@@ -427,24 +422,12 @@ class Graph(object):
         finally:
             self.bad_nodes_lock.release()
 
-    def _unmark_bad_node(self, node, reason):
-        """Promotes bad node to 'wonky' status."""
-        try:
-            # bad nodes are updated in a separate thread, so lock
-            self.bad_nodes_lock.acquire()
-            bad = self.bad_nodes[node]
-            bad.type = BadNode.WONKY
-        finally:
-            self.bad_nodes_lock.release()
-
     def _node_refresh_businfo(self, node, bad_node=False):
         """
-        Retrieve bus info from the node and update nodes and edges as appropriate.
+        Mark the node as bad if it was not found.
 
         @param node: node name
         @type  node: str
-        @param api: XML-RPC proxy
-        @type  api: ServerProxy
         @param bad_node: If True, node has connectivity issues and
         should be treated differently
         @type  bad_node: bool
@@ -455,7 +438,7 @@ class Graph(object):
 
     def _node_refresh(self, node, bad_node=False):
         """
-        Contact node for stats/connectivity information.
+        Check that the node is still in the graph.
 
         @param node: name of node to contact
         @type  node: str
@@ -464,8 +447,6 @@ class Graph(object):
         @return: True if node was successfully contacted
         @rtype  bool
         """
-        # TODO: I'd like for master to provide this information in
-        # getSystemState() instead to prevent the extra connection per node
         updated = False
         uri = self._node_uri_refresh(node)
 
@@ -482,50 +463,9 @@ class Graph(object):
             return None
         return node
 
-    def bad_update(self):
-        """
-        Update loop for nodes with bad connectivity.
-
-        We box them separately so that we can maintain good performance of the normal update loop.
-        Once a node is on the bad list it stays there.
-        """
-        last_node_refresh = self.last_node_refresh
-
-        # nodes left to check
-        try:
-            self.bad_nodes_lock.acquire()
-            # make copy due to multithreading
-            update_queue = list(self.bad_nodes.values())
-        finally:
-            self.bad_nodes_lock.release()
-
-        # return value. True if new data differs from old
-        updated = False
-        # number of nodes we checked
-        num_nodes = 0
-
-        start_time = time.time()
-        while update_queue:
-            # figure out the next node to contact
-            next_update = update_queue.pop()
-            # rate limit talking to any particular node
-            if time.time() > (last_node_refresh.get(next_update, 0.0) + self.node_stale):
-                updated = self._node_refresh(next_update.name, True) or updated
-                # include in random offset (max 1/5th normal update interval)
-                # to help spread out updates
-                random_delay = random.random() * self.node_stale / 5.0
-                last_node_refresh[next_update] = time.time() + random_delay
-                num_nodes += 1
-
-            # small yield to keep from torquing the processor
-            time.sleep(0.01)
-        end_time = time.time()
-        qDebug(f'ROS stats (bad nodes) update took {end_time - start_time}s')
-        return updated
-
     def update(self):
         """
-        Update all the stats.
+        Update the graph.
 
         This method may take awhile to complete as it will communicate with all nodes.
         """
@@ -543,14 +483,14 @@ class Graph(object):
         start_time = time.time()
         while work_to_do:
 
-            # each time through the loop try to talk to either the master
-            # or a node. stop when we have talked to everybody.
+            # each time through the loop either refresh the graph, or check
+            # a node. stop when we have checked everybody.
 
-            # get a new node list from the master
+            # get a new node list from the graph
             if time.time() > (self.last_graph_refresh + self.graph_stale):
                 updated = self._graph_refresh()
                 self.last_graph_refresh = time.time()
-            # contact the nodes for stats
+            # check the nodes
             else:
                 # initialize update_queue based on most current nodes list
                 if update_queue is None:
