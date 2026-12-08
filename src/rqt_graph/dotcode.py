@@ -38,11 +38,9 @@ NODE_NODE_GRAPH = 'node_node'
 # node/topic connections where an actual network connection exists
 NODE_TOPIC_GRAPH = 'node_topic'
 # all node/topic connections, even if no actual network connection
-NODE_TOPIC_ALL_GRAPH = 'node_topic_all'
 
-QUIET_NAMES = ['/diag_agg', '/runtime_logger', '/pr2_dashboard', '/rviz',
-               '/rosout', '/cpu_monitor', '/monitor', '/hd_monitor',
-               '/rxloggerlevel', '/clock', '/rqt', '/statistics']
+QUIET_NAMES = ['/diag_agg', '/rviz', '/rosout', '/cpu_monitor', '/monitor', '/hd_monitor',
+               '/clock', '/rqt', '/statistics']
 
 
 def _conv(n):
@@ -126,42 +124,13 @@ class RosGraphDotcodeGenerator:
             s += f'\n- {property_name}: {value}'
         return s
 
-    def _add_node(self, node, rosgraphinst, dotcode_factory, dotgraph, unreachable):
-        if node in rosgraphinst.bad_nodes:
-            if unreachable:
-                return ''
-            bn = rosgraphinst.bad_nodes[node]
-            if bn.type == rosgraph2_impl.BadNode.DEAD:
-                dotcode_factory.add_node_to_graph(
-                    dotgraph,
-                    nodename=_conv(node),
-                    nodelabel=node,
-                    shape='ellipse',
-                    url=node + ' (DEAD)',
-                    color='red')
-            elif bn.type == rosgraph2_impl.BadNode.WONKY:
-                dotcode_factory.add_node_to_graph(
-                    dotgraph,
-                    nodename=_conv(node),
-                    nodelabel=node,
-                    shape='ellipse',
-                    url=node + ' (WONKY)',
-                    color='orange')
-            else:
-                dotcode_factory.add_node_to_graph(
-                    dotgraph,
-                    nodename=_conv(node),
-                    nodelabel=node,
-                    shape='ellipse',
-                    url=node + ' (UNKNOWN)',
-                    color='red')
-        else:
-            dotcode_factory.add_node_to_graph(
-                dotgraph,
-                nodename=_conv(node),
-                nodelabel=node,
-                shape='ellipse',
-                url=node)
+    def _add_node(self, node, rosgraphinst, dotcode_factory, dotgraph):
+        dotcode_factory.add_node_to_graph(
+            dotgraph,
+            nodename=_conv(node),
+            nodelabel=node,
+            shape='ellipse',
+            url=node)
 
     def _add_topic_node(self, node, rosgraphinst, dotcode_factory, dotgraph, quiet):
         label = rosgraph2_impl.node_topic(node)
@@ -525,7 +494,6 @@ class RosGraphDotcodeGenerator:
         rankdir='TB',  # direction of layout (TB top > bottom, LR left > right)
         simplify=False,  # do not remove double edges
         quiet=False,
-        unreachable=False,
         group_tf_nodes=False,
         hide_tf_nodes=False,
         group_image_nodes=False,
@@ -545,10 +513,7 @@ class RosGraphDotcodeGenerator:
         ]
 
         # create the edge definitions, unwrap EdgeList objects into python lists
-        if graph_mode == NODE_TOPIC_GRAPH:
-            edges = list(rosgraphinst.nt_edges)
-        else:
-            edges = list(rosgraphinst.nt_all_edges)
+        edges = list(rosgraphinst.nt_edges)
 
         # for accumulating actions topics
         action_nodes = {}
@@ -689,15 +654,13 @@ class RosGraphDotcodeGenerator:
                     n,
                     rosgraphinst=rosgraphinst,
                     dotcode_factory=dotcode_factory,
-                    dotgraph=namespace_clusters[namespace],
-                    unreachable=unreachable)
+                    dotgraph=namespace_clusters[namespace])
             else:
                 self._add_node(
                     n,
                     rosgraphinst=rosgraphinst,
                     dotcode_factory=dotcode_factory,
-                    dotgraph=dotgraph,
-                    unreachable=unreachable)
+                    dotgraph=dotgraph)
 
         for e in edges:
             self._add_edge(
@@ -745,7 +708,6 @@ class RosGraphDotcodeGenerator:
         rankdir='TB',  # direction of layout (TB top > bottom, LR left > right)
         simplify=False,  # do not remove double edges
         quiet=False,
-        unreachable=False,
         hide_tf_nodes=False,
         group_tf_nodes=False,
         group_image_nodes=False,
@@ -758,7 +720,7 @@ class RosGraphDotcodeGenerator:
         @type  ns_filter: string
         @param topic_filter: topicname filter
         @type  ns_filter: string
-        @param graph_mode str: NODE_NODE_GRAPH | NODE_TOPIC_GRAPH | NODE_TOPIC_ALL_GRAPH
+        @param graph_mode str: NODE_NODE_GRAPH | NODE_TOPIC_GRAPH
         @type  graph_mode: str
         @param orientation: rankdir value (see ORIENTATIONS dict)
         @type  dotcode_factory: object
@@ -788,7 +750,6 @@ class RosGraphDotcodeGenerator:
             rankdir=rankdir,
             simplify=simplify,
             quiet=quiet,
-            unreachable=unreachable,
             hide_tf_nodes=hide_tf_nodes,
             group_tf_nodes=group_tf_nodes,
             group_image_nodes=group_image_nodes,

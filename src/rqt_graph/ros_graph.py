@@ -45,7 +45,7 @@ from rqt_graph.rosgraph2_impl import Graph
 from rqt_gui_py.plugin import Plugin
 
 from .dotcode import \
-    NODE_NODE_GRAPH, NODE_TOPIC_ALL_GRAPH, NODE_TOPIC_GRAPH, RosGraphDotcodeGenerator
+    NODE_NODE_GRAPH, NODE_TOPIC_GRAPH, RosGraphDotcodeGenerator
 from .interactive_graphics_view import InteractiveGraphicsView
 
 
@@ -128,10 +128,7 @@ class RosGraph(Plugin):
         self._widget.graphics_view.setScene(self._scene)
 
         self._widget.graph_type_combo_box.insertItem(0, self.tr('Nodes only'), NODE_NODE_GRAPH)
-        self._widget.graph_type_combo_box.insertItem(
-            1, self.tr('Nodes/Topics (active)'), NODE_TOPIC_GRAPH)
-        self._widget.graph_type_combo_box.insertItem(
-            2, self.tr('Nodes/Topics (all)'), NODE_TOPIC_ALL_GRAPH)
+        self._widget.graph_type_combo_box.insertItem(1, self.tr('Nodes/Topics'), NODE_TOPIC_GRAPH)
         self._widget.graph_type_combo_box.setCurrentIndex(0)
         self._widget.graph_type_combo_box.currentIndexChanged.connect(self._refresh_rosgraph)
 
@@ -157,7 +154,6 @@ class RosGraph(Plugin):
         self._widget.dead_sinks_check_box.clicked.connect(self._refresh_rosgraph)
         self._widget.leaf_topics_check_box.clicked.connect(self._refresh_rosgraph)
         self._widget.quiet_check_box.clicked.connect(self._refresh_rosgraph)
-        self._widget.unreachable_check_box.clicked.connect(self._refresh_rosgraph)
         self._widget.group_tf_check_box.clicked.connect(self._refresh_rosgraph)
         self._widget.hide_dynamic_reconfigure_check_box.clicked.connect(self._refresh_rosgraph)
         self._widget.hide_tf_nodes_check_box.clicked.connect(self._refresh_rosgraph)
@@ -203,8 +199,6 @@ class RosGraph(Plugin):
         instance_settings.set_value(
             'quiet_check_box_state', self._widget.quiet_check_box.isChecked())
         instance_settings.set_value(
-            'unreachable_check_box_state', self._widget.unreachable_check_box.isChecked())
-        instance_settings.set_value(
             'auto_fit_graph_check_box_state', self._widget.auto_fit_graph_check_box.isChecked())
         instance_settings.set_value(
             'highlight_connections_check_box_state',
@@ -220,8 +214,10 @@ class RosGraph(Plugin):
             self._widget.hide_dynamic_reconfigure_check_box.isChecked())
 
     def restore_settings(self, plugin_settings, instance_settings):
+        # 'Nodes/Topics (all)', the third choice of older versions, is now 'Nodes/Topics'
+        graph_type_index = int(instance_settings.value('graph_type_combo_box_index', 0))
         self._widget.graph_type_combo_box.setCurrentIndex(
-            int(instance_settings.value('graph_type_combo_box_index', 0)))
+            min(graph_type_index, self._widget.graph_type_combo_box.count() - 1))
         filter_value = instance_settings.value('filter_line_edit_text', '/')
         self._widget.filter_line_edit.setText(filter_value)
         self._widget.topic_filter_line_edit.setText(
@@ -236,8 +232,6 @@ class RosGraph(Plugin):
             instance_settings.value('leaf_topics_check_box_state', True) in [True, 'true'])
         self._widget.quiet_check_box.setChecked(
             instance_settings.value('quiet_check_box_state', True) in [True, 'true'])
-        self._widget.unreachable_check_box.setChecked(
-            instance_settings.value('unreachable_check_box_state', True) in [True, 'true'])
         self._widget.auto_fit_graph_check_box.setChecked(
             instance_settings.value('auto_fit_graph_check_box_state', True) in [True, 'true'])
         self._widget.highlight_connections_check_box.setChecked(
@@ -265,14 +259,12 @@ class RosGraph(Plugin):
         self._widget.dead_sinks_check_box.setEnabled(True)
         self._widget.leaf_topics_check_box.setEnabled(True)
         self._widget.quiet_check_box.setEnabled(True)
-        self._widget.unreachable_check_box.setEnabled(True)
         self._widget.group_tf_check_box.setEnabled(True)
         self._widget.hide_tf_nodes_check_box.setEnabled(True)
         self._widget.group_image_check_box.setEnabled(True)
         self._widget.hide_dynamic_reconfigure_check_box.setEnabled(True)
 
         self._graph = Graph(self._node)
-        self._graph.set_node_stale(5.0)
         self._graph.update()
         self.node_completionmodel.refresh(self._graph.nn_nodes)
         self.topic_completionmodel.refresh(self._graph.nt_nodes)
@@ -294,7 +286,6 @@ class RosGraph(Plugin):
         hide_dead_end_topics = self._widget.dead_sinks_check_box.isChecked()
         hide_single_connection_topics = self._widget.leaf_topics_check_box.isChecked()
         quiet = self._widget.quiet_check_box.isChecked()
-        unreachable = self._widget.unreachable_check_box.isChecked()
         group_tf_nodes = self._widget.group_tf_check_box.isChecked()
         hide_tf_nodes = self._widget.hide_tf_nodes_check_box.isChecked()
         group_image_nodes = self._widget.group_image_check_box.isChecked()
@@ -312,7 +303,6 @@ class RosGraph(Plugin):
             dotcode_factory=self.dotcode_factory,
             orientation=orientation,
             quiet=quiet,
-            unreachable=unreachable,
             group_tf_nodes=group_tf_nodes,
             hide_tf_nodes=hide_tf_nodes,
             group_image_nodes=group_image_nodes,
@@ -382,7 +372,6 @@ class RosGraph(Plugin):
         self._widget.dead_sinks_check_box.setEnabled(False)
         self._widget.leaf_topics_check_box.setEnabled(False)
         self._widget.quiet_check_box.setEnabled(False)
-        self._widget.unreachable_check_box.setEnabled(False)
         self._widget.group_tf_check_box.setEnabled(False)
         self._widget.hide_tf_nodes_check_box.setEnabled(False)
         self._widget.group_image_check_box.setEnabled(False)
