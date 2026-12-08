@@ -42,7 +42,7 @@ The graph is empty: press the refresh button, at the top left.
 3. Show the topics
 ------------------
 
-In the list next to the refresh button, choose ``Nodes/Topics (active)``.
+In the list next to the refresh button, choose ``Nodes/Topics``.
 The topics are boxes now, inside a ``/turtle1`` box: their namespace.
 
 .. image:: images/nodes_topics.png
@@ -71,6 +71,7 @@ Uncheck all the ``Hide`` options. More topics appear:
 * ``/rosout`` and ``/parameter_events``, that all nodes have;
 * the topics of the action ``/turtle1/rotate_absolute`` and ``/turtle1/color_sensor`` of turtlesim, that nobody subscribes to;
 * the node of ``rqt_graph`` itself, ``/rqt_gui_py_node_<number>``.
+* the node of the ``ros2`` daemon, ``/_ros2cli_daemon_<number>``, if it runs.
 
 Check them again to go back to the simple graph.
 

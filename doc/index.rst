@@ -32,6 +32,7 @@ Follow :doc:`tutorials` to look at the graph of turtlesim step by step, and to f
 * ``rqt`` opens ``rqt``: add ``rqt_graph`` from ``Plugins > Introspection > Node Graph``.
 
 The graph is not updated on its own: press the refresh button to draw the nodes and topics that run now.
+A stopped node is removed at the next refresh.
 See :ref:`Known issues`: today the graph is empty at startup, until the refresh button is pressed.
 
 2. Choosing the graph
@@ -40,8 +41,7 @@ See :ref:`Known issues`: today the graph is empty at startup, until the refresh 
 The list next to the refresh button chooses what is drawn:
 
 * ``Nodes only``: the nodes are ellipses, and an arrow goes from each publisher to each subscriber, with the name of the topic.
-* ``Nodes/Topics (active)``: the topics are boxes too, between their publishers and their subscribers.
-* ``Nodes/Topics (all)``: today the same as ``Nodes/Topics (active)`` (see :ref:`Known issues`).
+* ``Nodes/Topics``: the topics are boxes too, between their publishers and their subscribers.
 
 .. image:: images/nodes_topics.png
    :alt: rqt_graph showing the nodes and the topics of turtlesim
@@ -94,7 +94,6 @@ The ``Hide`` options remove parts of the graph:
   (the full list is ``QUIET_NAMES`` in ``dotcode.py``),
   and the ones whose last part starts with ``_``, like the node ``/_ros2cli_1234`` of ``ros2 topic pub``.
 * ``tf``: ``/tf`` and ``/tf_static``.
-* ``Unreachable``: does nothing in ROS 2 (see :ref:`Known issues`).
 * ``Params``: ``/parameter_events``.
 
 5. Reading the graph
@@ -137,10 +136,8 @@ When ``rqt_graph`` closes, it saves the choice of the list, the filters and the 
 ---------------
 
 * At startup, ``rqt_graph`` reads the graph before the nodes are discovered: the graph is empty until the refresh button is pressed.
-* ``Nodes/Topics (active)`` and ``Nodes/Topics (all)`` draw the same graph.
 * ``Actions`` looks for the five topics of ROS 1 actions (``goal``, ``cancel``, ``status``, ``result`` and ``feedback``).
   ROS 2 actions have two topics, ``<action>/_action/feedback`` and ``<action>/_action/status``, and services: they are not grouped.
-* ``Unreachable`` has no effect: ``rqt_graph`` never marks a node as unreachable in ROS 2. A stopped node is removed at the next refresh.
 * With a node filter, the grouped ``tf`` and image boxes still have the arrows of the nodes that were filtered out:
   those nodes are drawn with their internal names, like ``n__camera``.
 * The tooltip of a node only has its name, and the tooltip of a topic is ``topic:<name>``.
