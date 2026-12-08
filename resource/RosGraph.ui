@@ -353,19 +353,9 @@
           </widget>
          </item>
          <item>
-          <widget class="QCheckBox" name="unreachable_check_box">
-           <property name="toolTip">
-            <string>Hide unreachable nodes</string>
-           </property>
-           <property name="text">
-            <string>Unreachable</string>
-           </property>
-          </widget>
-         </item>
-         <item>
           <widget class="QCheckBox" name="hide_dynamic_reconfigure_check_box">
            <property name="toolTip">
-            <string>Hide dynamic reconfigure's parameter topics</string>
+            <string>Hide /parameter_events</string>
            </property>
            <property name="text">
             <string>Params</string>

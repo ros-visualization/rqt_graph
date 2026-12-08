@@ -38,11 +38,9 @@ NODE_NODE_GRAPH = 'node_node'
 # node/topic connections where an actual network connection exists
 NODE_TOPIC_GRAPH = 'node_topic'
 # all node/topic connections, even if no actual network connection
-NODE_TOPIC_ALL_GRAPH = 'node_topic_all'
 
-QUIET_NAMES = ['/diag_agg', '/runtime_logger', '/pr2_dashboard', '/rviz',
-               '/rosout', '/cpu_monitor', '/monitor', '/hd_monitor',
-               '/rxloggerlevel', '/clock', '/rqt', '/statistics']
+QUIET_NAMES = ['/diag_agg', '/rviz', '/rosout', '/cpu_monitor', '/monitor', '/hd_monitor',
+               '/clock', '/rqt', '/statistics']
 
 
 def _conv(n):
@@ -81,143 +79,21 @@ class RosGraphDotcodeGenerator:
         # ROS node name -> graph.node object
         self.nodes = {}
 
-    def _get_max_traffic(self):
-        traffic = 10000  # start at 10kb
-        for sub in self.edges:
-            for topic in self.edges[sub]:
-                for pub in self.edges[sub][topic]:
-                    traffic = max(traffic, self.edges[sub][topic][pub].traffic)
-        return traffic
-
-    def _get_max_age(self):
-        age = 0.1  # start at 100ms
-        for sub in self.edges:
-            for topic in self.edges[sub]:
-                for pub in self.edges[sub][topic]:
-                    age = max(age, self.edges[sub][topic][pub].stamp_age_mean.to_sec())
-        return age
-
-    def _get_max_age_on_topic(self, sub, topic):
-        age = 0.0
-        for pub in self.edges[sub][topic]:
-            age = max(age, self.edges[sub][topic][pub].stamp_age_mean.to_sec())
-        return age
-
-    def _calc_edge_color(self, sub, topic, pub=None):
-
-        age = 0.0
-
-        if pub is None:
-            age = self._get_max_age_on_topic(sub, topic)
-        elif sub in self.edges and topic in self.edges[sub] and pub in self.edges[sub][topic]:
-            age = self.edges[sub][topic][pub].stamp_age_mean.to_sec()
-
-        if age == 0.0:
-            return [0, 0, 0]
-
-        # calc coloring using the age
-        heat = max(age, 0) / self._get_max_age()
-
-        # we assume that heat is normalized between 0.0 (green) and 1.0 (red)
-        # 0.0->green(0,255,0) to 0.5->yellow (255,255,0) to red 1.0(255,0,0)
-        if heat < 0:
-            red = 0
-            green = 0
-        elif heat <= 0.5:
-            red = int(heat * 255 * 2)
-            green = 255
-        elif heat > 0.5:
-            red = 255
-            green = 255 - int((heat - 0.5) * 255 * 2)
-        else:
-            red = 0
-            green = 0
-        return [red, green, 0]
-
-    def _calc_edge_penwidth(self, sub, topic, pub=None):
-        if pub is None and sub in self.edges and topic in self.edges[sub]:
-            traffic = 0
-            for p in self.edges[sub][topic]:
-                if pub is None or p == pub:
-                    traffic += self.edges[sub][topic][p].traffic
-
-            # calc penwidth using the traffic in kb/s
-            return int(traffic / self._get_max_traffic() * 5)
-        else:
-            return 1
-
-    def _calc_statistic_info(self, sub, topic, pub=None):
-        if pub is None and sub in self.edges and topic in self.edges[sub]:
-            conns = len(self.edges[sub][topic])
-            if conns == 1:
-                pub = next(iter(self.edges[sub][topic].keys()))
-            else:
-                penwidth = self._calc_edge_penwidth(sub, topic)
-                color = self._calc_edge_color(sub, topic)
-                label = '(' + str(conns) + ' connections)'
-                return [label, penwidth, color]
-
-        if sub in self.edges and topic in self.edges[sub] and pub in self.edges[sub][topic]:
-            penwidth = self._calc_edge_penwidth(sub, topic, pub)
-            color = self._calc_edge_color(sub, topic, pub)
-            period = self.edges[sub][topic][pub].period_mean.to_sec()
-            if period > 0.0:
-                freq = str(round(1.0 / period, 1))
-            else:
-                freq = '?'
-            age = self.edges[sub][topic][pub].stamp_age_mean.to_sec()
-            age_string = ''
-            if age > 0.0:
-                age_string = ' // ' + str(round(age, 2) * 1000) + ' ms'
-            label = freq + ' Hz' + age_string
-            return [label, penwidth, color]
-        else:
-            return [None, None, None]
-
     def _add_edge(self, edge, dotcode_factory, dotgraph, is_topic=False):
         if is_topic:
-            sub = edge.end
-            topic = edge.label
-            pub = edge.start
-            [stat_label, penwidth, color] = self._calc_statistic_info(sub, topic, pub)
-            if stat_label is not None:
-                temp_label = edge.label + '\\n' + stat_label
-                dotcode_factory.add_edge_to_graph(
-                    dotgraph,
-                    _conv(edge.start),
-                    _conv(edge.end),
-                    label=temp_label,
-                    url=f'topic:{edge.label}',
-                    penwidth=penwidth,
-                    color=color)
-            else:
-                dotcode_factory.add_edge_to_graph(
-                    dotgraph,
-                    _conv(edge.start),
-                    _conv(edge.end),
-                    label=edge.label,
-                    url=f'topic:{edge.label}')
+            dotcode_factory.add_edge_to_graph(
+                dotgraph,
+                _conv(edge.start),
+                _conv(edge.end),
+                label=edge.label,
+                url=f'topic:{edge.label}')
         else:
-            sub = edge.end.strip()
-            topic = edge.start.strip()
-            [stat_label, penwidth, color] = self._calc_statistic_info(sub, topic)
-            if stat_label is not None:
-                temp_label = edge.label + '\\n' + stat_label
-                dotcode_factory.add_edge_to_graph(
-                    dotgraph,
-                    _conv(edge.start),
-                    _conv(edge.end),
-                    label=temp_label,
-                    penwidth=penwidth,
-                    color=color,
-                    edgetooltip=self._qos_to_string(edge.start, edge.end, edge.qos))
-            else:
-                dotcode_factory.add_edge_to_graph(
-                    dotgraph,
-                    _conv(edge.start),
-                    _conv(edge.end),
-                    label=edge.label,
-                    edgetooltip=self._qos_to_string(edge.start, edge.end, edge.qos))
+            dotcode_factory.add_edge_to_graph(
+                dotgraph,
+                _conv(edge.start),
+                _conv(edge.end),
+                label=edge.label,
+                edgetooltip=self._qos_to_string(edge.start, edge.end, edge.qos))
 
     def _qos_to_string(self, start, end, qos):
         if qos is None:
@@ -248,42 +124,13 @@ class RosGraphDotcodeGenerator:
             s += f'\n- {property_name}: {value}'
         return s
 
-    def _add_node(self, node, rosgraphinst, dotcode_factory, dotgraph, unreachable):
-        if node in rosgraphinst.bad_nodes:
-            if unreachable:
-                return ''
-            bn = rosgraphinst.bad_nodes[node]
-            if bn.type == rosgraph2_impl.BadNode.DEAD:
-                dotcode_factory.add_node_to_graph(
-                    dotgraph,
-                    nodename=_conv(node),
-                    nodelabel=node,
-                    shape='ellipse',
-                    url=node + ' (DEAD)',
-                    color='red')
-            elif bn.type == rosgraph2_impl.BadNode.WONKY:
-                dotcode_factory.add_node_to_graph(
-                    dotgraph,
-                    nodename=_conv(node),
-                    nodelabel=node,
-                    shape='ellipse',
-                    url=node + ' (WONKY)',
-                    color='orange')
-            else:
-                dotcode_factory.add_node_to_graph(
-                    dotgraph,
-                    nodename=_conv(node),
-                    nodelabel=node,
-                    shape='ellipse',
-                    url=node + ' (UNKNOWN)',
-                    color='red')
-        else:
-            dotcode_factory.add_node_to_graph(
-                dotgraph,
-                nodename=_conv(node),
-                nodelabel=node,
-                shape='ellipse',
-                url=node)
+    def _add_node(self, node, rosgraphinst, dotcode_factory, dotgraph):
+        dotcode_factory.add_node_to_graph(
+            dotgraph,
+            nodename=_conv(node),
+            nodelabel=node,
+            shape='ellipse',
+            url=node)
 
     def _add_topic_node(self, node, rosgraphinst, dotcode_factory, dotgraph, quiet):
         label = rosgraph2_impl.node_topic(node)
@@ -343,31 +190,6 @@ class RosGraphDotcodeGenerator:
             if quiet_label == edge.label:
                 return False
         return self._quiet_filter(edge.start) and self._quiet_filter(edge.end)
-
-    def generate_namespaces(self, graph, graph_mode, quiet=False):
-        """Determine the namespaces of the nodes being displayed."""
-        namespaces = []
-        nodes_and_namespaces = dict(self._node.get_node_names_and_namespace())
-        if graph_mode == NODE_NODE_GRAPH:
-            nodes = graph.nn_nodes
-            if quiet:
-                nodes = [n for n in nodes if n not in QUIET_NAMES]
-            namespaces = [nodes_and_namespaces[n] for n in nodes]
-
-        elif graph_mode == NODE_TOPIC_GRAPH or graph_mode == NODE_TOPIC_ALL_GRAPH:
-            nn_nodes = graph.nn_nodes
-            nt_nodes = graph.nt_nodes
-            if quiet:
-                nn_nodes = [n for n in nn_nodes if n not in QUIET_NAMES]
-                nt_nodes = [n for n in nt_nodes if n not in QUIET_NAMES]
-            if nn_nodes or nt_nodes:
-                namespaces = [nodes_and_namespaces[n] for n in nn_nodes]
-            # an annoyance with the rosgraph library is that it
-            # prepends a space to topic names as they have to have
-            # different graph node namees from nodes. we have to strip here
-            namespaces.extend([nodes_and_namespaces[n[1:]] for n in nt_nodes])
-
-        return list(set(namespaces))
 
     def _filter_orphaned_edges(self, edges, nodes):
         nodenames = [str(n).strip() for n in nodes]
@@ -635,30 +457,14 @@ class RosGraphDotcodeGenerator:
         edges = copy.copy(edges_in)
         removal_nodes = []
         for n in nodes:
-            # parameter_updates is the ROS 1 dynamic reconfigure topic
             # parameter_events is the ROS 2 parameter event topic
-            if hide_dynamic_reconfigure:
-                suffix = str(n).rsplit('/', 1)[-1]
-                if suffix in ('parameter_updates', 'parameter_events'):
-                    prefix = str(n).rsplit('/', 1)[0].strip()
-                    if prefix == 'parameter_updates':
-                        suffixes = ['/parameter_updates', '/parameter_descriptions']
-                    else:
-                        suffixes = ['/parameter_events']
-                    dynamic_reconfigure_topic_nodes = []
-                    for suffix in suffixes:
-                        for n2 in nodes:
-                            if str(n2).strip() == prefix + suffix:
-                                dynamic_reconfigure_topic_nodes.append(n2)
-                    if len(dynamic_reconfigure_topic_nodes) == len(suffixes):
-                        for n1 in dynamic_reconfigure_topic_nodes:
-                            removal_nodes.append(n1)
-                            if n1 not in node_connections:
-                                continue
-                            for e in node_connections[n1].outgoing + node_connections[n1].incoming:
-                                if e in edges:
-                                    edges.remove(e)
-                        continue
+            if hide_dynamic_reconfigure and str(n).strip().endswith('/parameter_events'):
+                if n in node_connections:
+                    for e in node_connections[n].outgoing + node_connections[n].incoming:
+                        if e in edges:
+                            edges.remove(e)
+                removal_nodes.append(n)
+                continue
             if hide_tf_nodes and str(n).strip() in ['/tf', '/tf_static']:
                 if n in node_connections:
                     for e in node_connections[n].outgoing + node_connections[n].incoming:
@@ -688,7 +494,6 @@ class RosGraphDotcodeGenerator:
         rankdir='TB',  # direction of layout (TB top > bottom, LR left > right)
         simplify=False,  # do not remove double edges
         quiet=False,
-        unreachable=False,
         group_tf_nodes=False,
         hide_tf_nodes=False,
         group_image_nodes=False,
@@ -708,10 +513,7 @@ class RosGraphDotcodeGenerator:
         ]
 
         # create the edge definitions, unwrap EdgeList objects into python lists
-        if graph_mode == NODE_TOPIC_GRAPH:
-            edges = list(rosgraphinst.nt_edges)
-        else:
-            edges = list(rosgraphinst.nt_all_edges)
+        edges = list(rosgraphinst.nt_edges)
 
         # for accumulating actions topics
         action_nodes = {}
@@ -852,15 +654,13 @@ class RosGraphDotcodeGenerator:
                     n,
                     rosgraphinst=rosgraphinst,
                     dotcode_factory=dotcode_factory,
-                    dotgraph=namespace_clusters[namespace],
-                    unreachable=unreachable)
+                    dotgraph=namespace_clusters[namespace])
             else:
                 self._add_node(
                     n,
                     rosgraphinst=rosgraphinst,
                     dotcode_factory=dotcode_factory,
-                    dotgraph=dotgraph,
-                    unreachable=unreachable)
+                    dotgraph=dotgraph)
 
         for e in edges:
             self._add_edge(
@@ -908,7 +708,6 @@ class RosGraphDotcodeGenerator:
         rankdir='TB',  # direction of layout (TB top > bottom, LR left > right)
         simplify=False,  # do not remove double edges
         quiet=False,
-        unreachable=False,
         hide_tf_nodes=False,
         group_tf_nodes=False,
         group_image_nodes=False,
@@ -921,7 +720,7 @@ class RosGraphDotcodeGenerator:
         @type  ns_filter: string
         @param topic_filter: topicname filter
         @type  ns_filter: string
-        @param graph_mode str: NODE_NODE_GRAPH | NODE_TOPIC_GRAPH | NODE_TOPIC_ALL_GRAPH
+        @param graph_mode str: NODE_NODE_GRAPH | NODE_TOPIC_GRAPH
         @type  graph_mode: str
         @param orientation: rankdir value (see ORIENTATIONS dict)
         @type  dotcode_factory: object
@@ -951,7 +750,6 @@ class RosGraphDotcodeGenerator:
             rankdir=rankdir,
             simplify=simplify,
             quiet=quiet,
-            unreachable=unreachable,
             hide_tf_nodes=hide_tf_nodes,
             group_tf_nodes=group_tf_nodes,
             group_image_nodes=group_image_nodes,

@@ -34,15 +34,10 @@
 
 from collections import defaultdict
 import itertools
-import random
-import time
 
 from python_qt_binding.QtCore import qDebug, qWarning
 from rclpy.qos import qos_check_compatible
 from rclpy.qos import QoSCompatibility
-
-
-_ROS_NAME = '/rosviz'
 
 
 def topic_node(topic):
@@ -65,20 +60,6 @@ def node_topic(node):
     @return str: undo topic_node() operation
     """
     return node[1:]
-
-
-class BadNode(object):
-    """Data structure for storing info about a 'bad' node."""
-
-    # no connectivity
-    DEAD = 0
-    # intermittent connectivity
-    WONKY = 1
-
-    def __init__(self, name, node_type, reason):
-        self.name = name
-        self.reason = reason
-        self.type = node_type
 
 
 class EdgeList(object):
@@ -148,7 +129,7 @@ class EdgeList(object):
         @rtype: bool
         """
         # the warnings should generally be temporary, occurring of the
-        # master/node information becomes stale while we are still
+        # graph information becomes stale while we are still
         # doing an update
         updated = False
         if not start:
@@ -230,7 +211,7 @@ def edge_args(start, dest, direction, label, qos):
 
 
 class Graph(object):
-    """Utility class for polling ROS statistics from running ROS graph."""
+    """Utility class for reading the state of the running ROS graph."""
 
     def __init__(self, node, node_ns='/', topic_ns='/'):
         self._node = node
@@ -242,33 +223,12 @@ class Graph(object):
         # ROS topic nodes
         self.nt_nodes = set()
 
-        # ROS nodes that aren't responding quickly
-        self.bad_nodes = {}
-        import threading
-        self.bad_nodes_lock = threading.Lock()
-
         # ROS services
         self.srvs = set()
         # ROS node->node transport connections
         self.nn_edges = EdgeList()
         # ROS node->topic connections
         self.nt_edges = EdgeList()
-        # ROS all node->topic connections, including empty
-        self.nt_all_edges = EdgeList()
-
-        # node names to URI map
-        self.node_uri_map = {}  # { node_name_str : uri_str }
-        # reverse map URIs to node names
-        self.uri_node_map = {}  # { uri_str : node_name_str }
-
-        # time we last updated the graph
-        self.last_graph_refresh = 0
-        self.last_node_refresh = {}
-
-        self.graph_stale = 5.0
-        # time we last communicated with node
-        # seconds until node data is considered stale
-        self.node_stale = 5.0  # seconds
 
         # dictionary with qos incompatibilities found
         # {topic_name: {publisher_node_name: [subscription_node_name, ...], ...}, ...}
@@ -276,15 +236,6 @@ class Graph(object):
 
         # same type as topic_with_qos_incompatibility
         self.topic_with_type_incompatibility = defaultdict(lambda: defaultdict(list))
-
-    def set_node_stale(self, stale_secs):
-        """
-        Set the stale attribute of a node.
-
-        @param stale_secs: seconds that data is considered fresh
-        @type  stale_secs: double
-        """
-        self.node_stale = stale_secs
 
     def _graph_refresh(self):
         """
@@ -367,7 +318,7 @@ class Graph(object):
         srvs = list(servers.items())
 
         nodes = []
-        nt_all_edges = EdgeList()
+        nt_edges = EdgeList()
         nt_nodes = self.nt_nodes
         for state, direction in ((pubs, 'o'), (subs, 'i')):
             for topic, l in state:
@@ -382,11 +333,10 @@ class Graph(object):
                         else:
                             qos_list = {None}
                         for qos in qos_list:
-                            updated |= nt_all_edges.add_edges(
+                            updated |= nt_edges.add_edges(
                                 node, topic_node(topic), direction, qos=qos)
         self.nt_nodes = nt_nodes
-        self.nt_all_edges = nt_all_edges
-        self.nt_edges = nt_all_edges
+        self.nt_edges = nt_edges
 
         nn_edges = EdgeList()
         for topic, pub_nodes in publishers.items():
@@ -411,168 +361,15 @@ class Graph(object):
             for p in purge:
                 self.nn_edges.delete_all(p)
                 self.nt_edges.delete_all(p)
-                self.nt_all_edges.delete_all(p)
 
         qDebug(f'Graph refresh: done, updated[{updated}]')
         return updated
 
-    def _mark_bad_node(self, node, reason):
-        try:
-            # bad nodes are updated in a separate thread, so lock
-            self.bad_nodes_lock.acquire()
-            if node in self.bad_nodes:
-                self.bad_nodes[node].type = BadNode.DEAD
-            else:
-                self.bad_nodes[node] = (BadNode(node, BadNode.DEAD, reason))
-        finally:
-            self.bad_nodes_lock.release()
-
-    def _unmark_bad_node(self, node, reason):
-        """Promotes bad node to 'wonky' status."""
-        try:
-            # bad nodes are updated in a separate thread, so lock
-            self.bad_nodes_lock.acquire()
-            bad = self.bad_nodes[node]
-            bad.type = BadNode.WONKY
-        finally:
-            self.bad_nodes_lock.release()
-
-    def _node_refresh_businfo(self, node, bad_node=False):
-        """
-        Retrieve bus info from the node and update nodes and edges as appropriate.
-
-        @param node: node name
-        @type  node: str
-        @param api: XML-RPC proxy
-        @type  api: ServerProxy
-        @param bad_node: If True, node has connectivity issues and
-        should be treated differently
-        @type  bad_node: bool
-        """
-        if bad_node:
-            self._mark_bad_node(node, 'Not found during discovery')
-        return True
-
-    def _node_refresh(self, node, bad_node=False):
-        """
-        Contact node for stats/connectivity information.
-
-        @param node: name of node to contact
-        @type  node: str
-        @param bad_node: if True, node has connectivity issues
-        @type  bad_node: bool
-        @return: True if node was successfully contacted
-        @rtype  bool
-        """
-        # TODO: I'd like for master to provide this information in
-        # getSystemState() instead to prevent the extra connection per node
-        updated = False
-        uri = self._node_uri_refresh(node)
-
-        bad_node = (uri is None)
-        updated = self._node_refresh_businfo(node, bad_node)
-        return updated
-
-    def _node_uri_refresh(self, node):
-        current_nodes = {
-            namespace + ('' if namespace.endswith('/') else '/') + name
-            for name, namespace in self._node.get_node_names_and_namespaces()}
-        if node not in current_nodes:
-            qWarning(f'Node "{node}" does not exist')
-            return None
-        return node
-
-    def bad_update(self):
-        """
-        Update loop for nodes with bad connectivity.
-
-        We box them separately so that we can maintain good performance of the normal update loop.
-        Once a node is on the bad list it stays there.
-        """
-        last_node_refresh = self.last_node_refresh
-
-        # nodes left to check
-        try:
-            self.bad_nodes_lock.acquire()
-            # make copy due to multithreading
-            update_queue = list(self.bad_nodes.values())
-        finally:
-            self.bad_nodes_lock.release()
-
-        # return value. True if new data differs from old
-        updated = False
-        # number of nodes we checked
-        num_nodes = 0
-
-        start_time = time.time()
-        while update_queue:
-            # figure out the next node to contact
-            next_update = update_queue.pop()
-            # rate limit talking to any particular node
-            if time.time() > (last_node_refresh.get(next_update, 0.0) + self.node_stale):
-                updated = self._node_refresh(next_update.name, True) or updated
-                # include in random offset (max 1/5th normal update interval)
-                # to help spread out updates
-                random_delay = random.random() * self.node_stale / 5.0
-                last_node_refresh[next_update] = time.time() + random_delay
-                num_nodes += 1
-
-            # small yield to keep from torquing the processor
-            time.sleep(0.01)
-        end_time = time.time()
-        qDebug(f'ROS stats (bad nodes) update took {end_time - start_time}s')
-        return updated
-
     def update(self):
         """
-        Update all the stats.
+        Update the graph from the ROS 2 discovery.
 
-        This method may take awhile to complete as it will communicate with all nodes.
+        @return: True if the graph changed
+        @rtype: bool
         """
-        last_node_refresh = self.last_node_refresh
-
-        # nodes left to check
-        update_queue = None
-        # True if there are still more stats to fetch this cycle
-        work_to_do = True
-        # return value. True if new data differs from old
-        updated = False
-        # number of nodes we checked
-        num_nodes = 0
-
-        start_time = time.time()
-        while work_to_do:
-
-            # each time through the loop try to talk to either the master
-            # or a node. stop when we have talked to everybody.
-
-            # get a new node list from the master
-            if time.time() > (self.last_graph_refresh + self.graph_stale):
-                updated = self._graph_refresh()
-                self.last_graph_refresh = time.time()
-            # contact the nodes for stats
-            else:
-                # initialize update_queue based on most current nodes list
-                if update_queue is None:
-                    update_queue = list(self.nn_nodes)
-                # no nodes left to contact
-                elif not update_queue:
-                    work_to_do = False
-                # contact next node
-                else:
-                    # figure out the next node to contact
-                    next_update = update_queue.pop()
-                    # rate limit talking to any particular node
-                    if time.time() > (last_node_refresh.get(next_update, 0.0) + self.node_stale):
-                        updated = self._node_refresh(next_update) or updated
-                        # include in random offset (max 1/5th normal update interval)
-                        # to help spread out updates
-                        last_node_refresh[next_update] = \
-                            time.time() + (random.random() * self.node_stale / 5.0)
-                        num_nodes += 1
-
-            # small yield to keep from torquing the processor
-            time.sleep(0.01)
-        end_time = time.time()
-        qDebug(f'ROS stats update took {end_time - start_time}s')
-        return updated
+        return self._graph_refresh()
