@@ -101,6 +101,8 @@ The ``Hide`` options remove parts of the graph:
 
 * Hover over a node or a topic: it is drawn in red, the arrows that come into it in blue, and the arrows that go out of it in green.
   ``Highlight`` turns this off.
+* Hover over a node: its tooltip lists its publishers, subscriptions and services, with their types.
+* Hover over a topic: its tooltip has its type.
 * Hover over an arrow between a node and a topic: its tooltip has the QoS of the publisher, or of the subscription.
 * A topic drawn in red has a problem: some of its publishers and subscriptions can't talk to each other.
   Hover over it to see which ones:
@@ -140,4 +142,3 @@ When ``rqt_graph`` closes, it saves the choice of the list, the filters and the 
   ROS 2 actions have two topics, ``<action>/_action/feedback`` and ``<action>/_action/status``, and services: they are not grouped.
 * With a node filter, the grouped ``tf`` and image boxes still have the arrows of the nodes that were filtered out:
   those nodes are drawn with their internal names, like ``n__camera``.
-* The tooltip of a node only has its name, and the tooltip of a topic is ``topic:<name>``.

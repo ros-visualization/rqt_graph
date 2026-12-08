@@ -314,24 +314,6 @@ class RosGraph(Plugin):
         self._current_dotcode = dotcode
         self._redraw_graph_view()
 
-    def _generate_tool_tip(self, url):
-        if url is not None and ':' in url:
-            item_type, item_path = url.split(':', 1)
-            if item_type == 'node':
-                tool_tip = f'Node:\n  {item_path}'
-                service_names_and_types = self._node.get_service_names_and_types()
-                if service_names_and_types:
-                    tool_tip += '\nServices:'
-                    for service_name, service_type in service_names_and_types:
-                        tool_tip += f'\n  {service_name} [{service_type}]'
-                return tool_tip
-            elif item_type == 'topic':
-                for topic_name, topic_type in self._node.get_topic_names_and_types():
-                    if topic_name in item_path:
-                        return f'Topic:\n  {topic_name}\nType:\n  {topic_type}'
-                return f'No topic with item path {item_path}'
-        return url
-
     def _redraw_graph_view(self):
         self._scene.clear()
 
