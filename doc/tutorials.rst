@@ -30,7 +30,7 @@ Open a new terminal for each command that keeps running, and source ROS 2 in eac
 
    $ ros2 run rqt_graph rqt_graph
 
-The graph is empty: press the refresh button, at the top left.
+After a moment, the graph appears:
 
 .. image:: images/nodes_only.png
    :alt: rqt_graph showing turtlesim and draw_square, connected by /turtle1/cmd_vel and /turtle1/pose
