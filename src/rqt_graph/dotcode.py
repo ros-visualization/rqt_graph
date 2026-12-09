@@ -37,7 +37,6 @@ from rqt_graph import rosgraph2_impl
 NODE_NODE_GRAPH = 'node_node'
 # node/topic connections where an actual network connection exists
 NODE_TOPIC_GRAPH = 'node_topic'
-# all node/topic connections, even if no actual network connection
 
 QUIET_NAMES = ['/diag_agg', '/rviz', '/rosout', '/cpu_monitor', '/monitor', '/hd_monitor',
                '/clock', '/rqt', '/statistics']
@@ -74,10 +73,6 @@ class RosGraphDotcodeGenerator:
 
     def __init__(self, node):
         self._node = node
-        # topic/topic -> graph.edge object
-        self.edges = {}
-        # ROS node name -> graph.node object
-        self.nodes = {}
 
     def _add_edge(self, edge, dotcode_factory, dotgraph, is_topic=False):
         if is_topic:
@@ -124,7 +119,7 @@ class RosGraphDotcodeGenerator:
             s += f'\n- {property_name}: {value}'
         return s
 
-    def _add_node(self, node, rosgraphinst, dotcode_factory, dotgraph):
+    def _add_node(self, node, dotcode_factory, dotgraph):
         dotcode_factory.add_node_to_graph(
             dotgraph,
             nodename=_conv(node),
@@ -652,13 +647,11 @@ class RosGraphDotcodeGenerator:
                     namespace = '/'.join(n.strip().split('/')[:cluster_namespaces_level + 1])
                 self._add_node(
                     n,
-                    rosgraphinst=rosgraphinst,
                     dotcode_factory=dotcode_factory,
                     dotgraph=namespace_clusters[namespace])
             else:
                 self._add_node(
                     n,
-                    rosgraphinst=rosgraphinst,
                     dotcode_factory=dotcode_factory,
                     dotgraph=dotgraph)
 

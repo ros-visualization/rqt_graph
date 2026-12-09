@@ -128,7 +128,7 @@ class EdgeList(object):
         @return: True if update occurred
         @rtype: bool
         """
-        # the warnings should generally be temporary, occurring of the
+        # the warnings should generally be temporary, occurring if the
         # graph information becomes stale while we are still
         # doing an update
         updated = False
