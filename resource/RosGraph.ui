@@ -353,7 +353,7 @@
           </widget>
          </item>
          <item>
-          <widget class="QCheckBox" name="hide_dynamic_reconfigure_check_box">
+          <widget class="QCheckBox" name="hide_parameter_events_check_box">
            <property name="toolTip">
             <string>Hide /parameter_events</string>
            </property>

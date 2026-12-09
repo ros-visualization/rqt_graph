@@ -111,7 +111,7 @@ class RosGraph(Plugin):
         self.dotcode_factory = PydotFactory()
         # self.dotcode_factory = PygraphvizFactory()
         # generator builds rosgraph
-        self.dotcode_generator = RosGraphDotcodeGenerator(self._node)
+        self.dotcode_generator = RosGraphDotcodeGenerator()
         # dot_to_qt transforms into Qt elements using dot layout
         self.dot_to_qt = DotToQtGenerator()
 
@@ -155,7 +155,7 @@ class RosGraph(Plugin):
         self._widget.leaf_topics_check_box.clicked.connect(self._refresh_rosgraph)
         self._widget.quiet_check_box.clicked.connect(self._refresh_rosgraph)
         self._widget.group_tf_check_box.clicked.connect(self._refresh_rosgraph)
-        self._widget.hide_dynamic_reconfigure_check_box.clicked.connect(self._refresh_rosgraph)
+        self._widget.hide_parameter_events_check_box.clicked.connect(self._refresh_rosgraph)
         self._widget.hide_tf_nodes_check_box.clicked.connect(self._refresh_rosgraph)
         self._widget.group_image_check_box.clicked.connect(self._refresh_rosgraph)
 
@@ -210,8 +210,8 @@ class RosGraph(Plugin):
         instance_settings.set_value(
             'group_image_check_box_state', self._widget.group_image_check_box.isChecked())
         instance_settings.set_value(
-            'hide_dynamic_reconfigure_check_box_state',
-            self._widget.hide_dynamic_reconfigure_check_box.isChecked())
+            'hide_parameter_events_check_box_state',
+            self._widget.hide_parameter_events_check_box.isChecked())
 
     def restore_settings(self, plugin_settings, instance_settings):
         # 'Nodes/Topics (all)', the third choice of older versions, is now 'Nodes/Topics'
@@ -243,9 +243,15 @@ class RosGraph(Plugin):
             instance_settings.value('group_tf_check_box_state', True) in [True, 'true'])
         self._widget.group_image_check_box.setChecked(
             instance_settings.value('group_image_check_box_state', True) in [True, 'true'])
-        self._widget.hide_dynamic_reconfigure_check_box.setChecked(
-            instance_settings.value('hide_dynamic_reconfigure_check_box_state', True) in
-            [True, 'true'])
+        # 'hide_dynamic_reconfigure_check_box_state' is the key used by older versions
+        if instance_settings.contains('hide_parameter_events_check_box_state'):
+            hide_parameter_events = instance_settings.value(
+                'hide_parameter_events_check_box_state', True)
+        else:
+            hide_parameter_events = instance_settings.value(
+                'hide_dynamic_reconfigure_check_box_state', True)
+        self._widget.hide_parameter_events_check_box.setChecked(
+            hide_parameter_events in [True, 'true'])
         self.initialized = True
         self._refresh_rosgraph()
 
@@ -262,7 +268,7 @@ class RosGraph(Plugin):
         self._widget.group_tf_check_box.setEnabled(True)
         self._widget.hide_tf_nodes_check_box.setEnabled(True)
         self._widget.group_image_check_box.setEnabled(True)
-        self._widget.hide_dynamic_reconfigure_check_box.setEnabled(True)
+        self._widget.hide_parameter_events_check_box.setEnabled(True)
 
         self._graph = Graph(self._node)
         self._graph.update()
@@ -289,7 +295,7 @@ class RosGraph(Plugin):
         group_tf_nodes = self._widget.group_tf_check_box.isChecked()
         hide_tf_nodes = self._widget.hide_tf_nodes_check_box.isChecked()
         group_image_nodes = self._widget.group_image_check_box.isChecked()
-        hide_dynamic_reconfigure = self._widget.hide_dynamic_reconfigure_check_box.isChecked()
+        hide_parameter_events = self._widget.hide_parameter_events_check_box.isChecked()
 
         return self.dotcode_generator.generate_dotcode(
             rosgraphinst=self._graph,
@@ -306,7 +312,7 @@ class RosGraph(Plugin):
             group_tf_nodes=group_tf_nodes,
             hide_tf_nodes=hide_tf_nodes,
             group_image_nodes=group_image_nodes,
-            hide_dynamic_reconfigure=hide_dynamic_reconfigure)
+            hide_parameter_events=hide_parameter_events)
 
     def _update_graph_view(self, dotcode):
         if dotcode == self._current_dotcode:
@@ -375,7 +381,7 @@ class RosGraph(Plugin):
         self._widget.group_tf_check_box.setEnabled(False)
         self._widget.hide_tf_nodes_check_box.setEnabled(False)
         self._widget.group_image_check_box.setEnabled(False)
-        self._widget.hide_dynamic_reconfigure_check_box.setEnabled(False)
+        self._widget.hide_parameter_events_check_box.setEnabled(False)
 
         self._update_graph_view(dotcode.decode('utf-8'))
 

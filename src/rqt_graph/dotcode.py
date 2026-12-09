@@ -71,9 +71,6 @@ class NodeConnections:
 
 class RosGraphDotcodeGenerator:
 
-    def __init__(self, node):
-        self._node = node
-
     def _add_edge(self, edge, dotcode_factory, dotgraph, is_topic=False):
         if is_topic:
             dotcode_factory.add_edge_to_graph(
@@ -444,8 +441,8 @@ class RosGraphDotcodeGenerator:
         edges_in,
         node_connections,
         hide_tf_nodes,
-            hide_dynamic_reconfigure):
-        if not hide_tf_nodes and not hide_dynamic_reconfigure:
+            hide_parameter_events):
+        if not hide_tf_nodes and not hide_parameter_events:
             return nodes_in, edges_in
         # do not manipulate incoming structures
         nodes = copy.copy(nodes_in)
@@ -453,7 +450,7 @@ class RosGraphDotcodeGenerator:
         removal_nodes = []
         for n in nodes:
             # parameter_events is the ROS 2 parameter event topic
-            if hide_dynamic_reconfigure and str(n).strip().endswith('/parameter_events'):
+            if hide_parameter_events and str(n).strip().endswith('/parameter_events'):
                 if n in node_connections:
                     for e in node_connections[n].outgoing + node_connections[n].incoming:
                         if e in edges:
@@ -492,7 +489,7 @@ class RosGraphDotcodeGenerator:
         group_tf_nodes=False,
         hide_tf_nodes=False,
         group_image_nodes=False,
-            hide_dynamic_reconfigure=False):
+            hide_parameter_events=False):
         """See generate_dotcode."""
         includes, excludes = self._split_filter_string(ns_filter)
         topic_includes, topic_excludes = self._split_filter_string(topic_filter)
@@ -520,7 +517,7 @@ class RosGraphDotcodeGenerator:
         if (hide_single_connection_topics or
                 hide_dead_end_topics or accumulate_actions or
                 group_tf_nodes or hide_tf_nodes or
-                group_image_nodes or hide_dynamic_reconfigure):
+                group_image_nodes or hide_parameter_events):
             # maps outgoing and incoming edges to nodes
             node_connections = self._get_node_edge_map(edges)
 
@@ -536,7 +533,7 @@ class RosGraphDotcodeGenerator:
                 edges,
                 node_connections,
                 hide_tf_nodes,
-                hide_dynamic_reconfigure)
+                hide_parameter_events)
 
             if graph_mode != NODE_NODE_GRAPH:
                 if accumulate_actions:
@@ -704,7 +701,7 @@ class RosGraphDotcodeGenerator:
         hide_tf_nodes=False,
         group_tf_nodes=False,
         group_image_nodes=False,
-            hide_dynamic_reconfigure=False):
+            hide_parameter_events=False):
         """
         Generate the dotcode.
 
@@ -746,6 +743,6 @@ class RosGraphDotcodeGenerator:
             hide_tf_nodes=hide_tf_nodes,
             group_tf_nodes=group_tf_nodes,
             group_image_nodes=group_image_nodes,
-            hide_dynamic_reconfigure=hide_dynamic_reconfigure)
+            hide_parameter_events=hide_parameter_events)
         dotcode = dotcode_factory.create_dot(dotgraph)
         return dotcode
