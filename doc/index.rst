@@ -9,7 +9,7 @@ It is an `rqt <https://docs.ros.org/en/rolling/p/rqt/>`_ plugin: it runs in its 
    $ sudo apt install ros-rolling-rqt-graph
    $ ros2 run rqt_graph rqt_graph
 
-Press the refresh button, at the top left, to draw the graph:
+It draws the graph of the running nodes:
 
 .. image:: images/nodes_only.png
    :alt: rqt_graph showing turtlesim and draw_square, connected by /turtle1/cmd_vel and /turtle1/pose
@@ -31,9 +31,9 @@ Follow :doc:`tutorials` to look at the graph of turtlesim step by step, and to f
 * ``rqt -s rqt_graph`` does the same, from ``rqt``.
 * ``rqt`` opens ``rqt``: add ``rqt_graph`` from ``Plugins > Introspection > Node Graph``.
 
-The graph is not updated on its own: press the refresh button to draw the nodes and topics that run now.
+For the first 5 seconds, the graph is refreshed on its own, while the nodes are discovered.
+After that, it is not updated on its own: press the refresh button, at the top left, to draw the nodes and topics that run now.
 A stopped node is removed at the next refresh.
-See :ref:`Known issues`: today the graph is empty at startup, until the refresh button is pressed.
 
 2. Choosing the graph
 ---------------------
@@ -135,7 +135,6 @@ When ``rqt_graph`` closes, it saves the choice of the list, the filters and the 
 7. Known issues
 ---------------
 
-* At startup, ``rqt_graph`` reads the graph before the nodes are discovered: the graph is empty until the refresh button is pressed.
 * ``Actions`` looks for the five topics of ROS 1 actions (``goal``, ``cancel``, ``status``, ``result`` and ``feedback``).
   ROS 2 actions have two topics, ``<action>/_action/feedback`` and ``<action>/_action/status``, and services: they are not grouped.
 * With a node filter, the grouped ``tf`` and image boxes still have the arrows of the nodes that were filtered out:
