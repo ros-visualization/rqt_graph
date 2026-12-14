@@ -237,6 +237,14 @@ class Graph(object):
         # same type as topic_with_qos_incompatibility
         self.topic_with_type_incompatibility = defaultdict(lambda: defaultdict(list))
 
+        # names and types of the publishers, subscriptions and services of each node
+        # {node_name: [(name, [type1, ...]), ...], ...}
+        self.node_publishers = {}
+        self.node_subscriptions = {}
+        self.node_services = {}
+        # {topic_name: [type1, ...], ...}
+        self.topic_types = {}
+
     def _graph_refresh(self):
         """
         Refresh the graph.
@@ -256,24 +264,39 @@ class Graph(object):
         publisher_topic_types = defaultdict(lambda: defaultdict(list))
         subscriber_topic_types = defaultdict(lambda: defaultdict(list))
 
+        node_publishers = {}
+        node_subscriptions = {}
+        node_services = {}
+        topic_types = defaultdict(set)
+
         for name, namespace in self._node.get_node_names_and_namespaces():
             node_name = namespace + name if namespace.endswith('/') else namespace + '/' + name
 
-            for topic_name, publisher_type in \
-                    self._node.get_publisher_names_and_types_by_node(name, namespace):
+            node_publishers[node_name] = \
+                self._node.get_publisher_names_and_types_by_node(name, namespace)
+            for topic_name, publisher_type in node_publishers[node_name]:
                 publishers[topic_name].append(node_name)
                 publisher_topic_types[topic_name][node_name].append(publisher_type)
                 publisher_topic_names.add(topic_name)
+                topic_types[topic_name].update(publisher_type)
 
-            for topic_name, subscriber_type in \
-                    self._node.get_subscriber_names_and_types_by_node(name, namespace):
+            node_subscriptions[node_name] = \
+                self._node.get_subscriber_names_and_types_by_node(name, namespace)
+            for topic_name, subscriber_type in node_subscriptions[node_name]:
                 subscriptions[topic_name].append(node_name)
                 subscriber_topic_types[topic_name][node_name].append(subscriber_type)
                 subscriber_topic_names.add(topic_name)
+                topic_types[topic_name].update(subscriber_type)
 
-            for service_name, service_type in \
-                    self._node.get_service_names_and_types_by_node(name, namespace):
+            node_services[node_name] = \
+                self._node.get_service_names_and_types_by_node(name, namespace)
+            for service_name, service_type in node_services[node_name]:
                 servers[service_name].append(node_name)
+
+        self.node_publishers = node_publishers
+        self.node_subscriptions = node_subscriptions
+        self.node_services = node_services
+        self.topic_types = {topic: sorted(types) for topic, types in topic_types.items()}
 
         publisher_qos_lists = defaultdict(lambda: defaultdict(list))
         for topic_name in publisher_topic_names:
