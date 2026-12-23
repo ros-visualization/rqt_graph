@@ -2,8 +2,8 @@
 Changelog for package rqt_graph
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Forthcoming
------------
+2.0.4 (2026-12-23)
+------------------
 * Draw the graph at startup (`#128 <https://github.com/ros-visualization/rqt_graph/issues/128>`_)
   Refresh the graph for the first 5 seconds, while the nodes are
   discovered. It was empty until the refresh button was pressed.
