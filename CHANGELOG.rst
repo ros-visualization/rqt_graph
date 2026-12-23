@@ -2,6 +2,16 @@
 Changelog for package rqt_graph
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+Forthcoming
+-----------
+* Draw the graph at startup (`#128 <https://github.com/ros-visualization/rqt_graph/issues/128>`_)
+  Refresh the graph for the first 5 seconds, while the nodes are
+  discovered. It was empty until the refresh button was pressed.
+  Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+* Remove ROS 1 leftovers (`#127 <https://github.com/ros-visualization/rqt_graph/issues/127>`_)
+  Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+* Contributors: Alejandro Hernández Cordero
+
 2.0.3 (2026-09-04)
 ------------------
 * Removed Qt5 support (`#123 <https://github.com/ros-visualization/rqt_graph/issues/123>`_)
