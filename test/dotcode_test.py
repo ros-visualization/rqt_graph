@@ -28,6 +28,7 @@
 
 import unittest
 
+from rqt_graph.dotcode import matches_any
 from rqt_graph.dotcode import RosGraphDotcodeGenerator
 
 PKG = 'rqt_graph'
@@ -67,6 +68,27 @@ class DotcodeTest(unittest.TestCase):
         inc, exc = gen._split_filter_string('-foo , bar ,baz, -bam')
         self.assertEqual(['bar', 'baz'], inc)
         self.assertEqual(['foo', 'bam'], exc)
+
+    def test_split_filter_ignores_empty_entries(self):
+        gen = RosGraphDotcodeGenerator()
+        inc, exc = gen._split_filter_string(' , /only, , ')
+        self.assertEqual(['/only'], inc)
+        self.assertEqual([], exc)
+        self.assertTrue(matches_any('/only', inc))
+        self.assertFalse(matches_any('/other', inc))
+
+    def test_split_filter_ignores_empty_exclusions(self):
+        gen = RosGraphDotcodeGenerator()
+        inc, exc = gen._split_filter_string('/only, -, - ')
+        self.assertEqual(['/only'], inc)
+        self.assertEqual([], exc)
+        self.assertFalse(matches_any('/only', exc))
+
+    def test_split_filter_empty_entries_match_all(self):
+        gen = RosGraphDotcodeGenerator()
+        inc, exc = gen._split_filter_string(' , , ')
+        self.assertEqual(['.*'], inc)
+        self.assertEqual([], exc)
 
     class MockEdge():
 
