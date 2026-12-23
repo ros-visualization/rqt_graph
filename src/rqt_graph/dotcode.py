@@ -212,11 +212,14 @@ class RosGraphDotcodeGenerator:
         includes = []
         excludes = []
         for name in ns_filter.split(','):
-            if name.strip().startswith('-'):
-                excludes.append(name.strip()[1:])
+            name = name.strip()
+            if not name or name == '-':
+                continue
+            if name.startswith('-'):
+                excludes.append(name[1:])
             else:
-                includes.append(name.strip())
-        if includes == [] or includes == ['/'] or includes == ['']:
+                includes.append(name)
+        if includes == [] or includes == ['/']:
             includes = ['.*']
         return includes, excludes
 
